@@ -1,14 +1,15 @@
 import { useState, useRef, useEffect } from "react";
-import { Mic, Square, Moon, Sun, Loader2, AlertCircle } from "lucide-react";
+import { Mic, Video, AudioLines, Square, Moon, Sun, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Progress } from "@/components/ui/progress";
+import JamStudio from "./components/jam/JamStudio";
 import { analyzeAudio } from "./api/backend";
 import type { AnalysisResult } from "./types/analysis";
 
 function App() {
+  const [videoMode, setVideoMode] = useState(true);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [recording, setRecording] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -23,6 +24,13 @@ function App() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const durationIntervalRef = useRef<number | null>(null);
+  const audioSession = useRef(0);
+
+  useEffect(() => () => {
+    audioSession.current++;
+    if (durationIntervalRef.current) window.clearInterval(durationIntervalRef.current);
+    mediaRecorderRef.current?.stream.getTracks().forEach(track => track.stop());
+  }, [videoMode]);
 
   // Apply dark mode
   useEffect(() => {
@@ -35,9 +43,15 @@ function App() {
   }, [darkMode]);
 
   async function startRecording() {
+    const session = ++audioSession.current;
+    let stream: MediaStream | undefined;
     try {
       setError(null);
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (audioSession.current !== session) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       const mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
 
       mediaRecorderRef.current = mediaRecorder;
@@ -51,10 +65,11 @@ function App() {
       setRecording(true);
       setDuration(0);
 
-      durationIntervalRef.current = setInterval(() => {
+      durationIntervalRef.current = window.setInterval(() => {
         setDuration(prev => prev + 1);
       }, 1000);
     } catch (err) {
+      stream?.getTracks().forEach(track => track.stop());
       setError("Failed to access microphone. Please grant permission and try again.");
       console.error("Recording error:", err);
     }
@@ -73,8 +88,9 @@ function App() {
     recorder.stream.getTracks().forEach(track => track.stop());
 
     recorder.onstop = async () => {
-      const audioBlob = new Blob(chunksRef.current, { type: "audio/wav" });
-      const file = new File([audioBlob], "recording.wav", { type: "audio/wav" });
+      const file = new File(chunksRef.current, "recording.webm", { type: "audio/webm" });
+      chunksRef.current = [];
+      mediaRecorderRef.current = null;
 
       setLoading(true);
       setRecording(false);
@@ -123,19 +139,19 @@ function App() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 transition-colors">
       {/* Header */}
-      <header className="border-b border-gray-200 dark:border-gray-700 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm sticky top-0 z-10">
+      <header className="print:hidden border-b border-gray-200 dark:border-gray-700 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-gradient-to-br from-teal-500 to-teal-700 rounded-lg flex items-center justify-center text-white text-xl">
-                🎙️
+                <AudioLines />
               </div>
               <div>
                 <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                  AI Speech Analysis
+                  Vocal Persona
                 </h1>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Multi-Agent Personality Insights
+                  Communication coach
                 </p>
               </div>
             </div>
@@ -158,6 +174,15 @@ function App() {
 
       {/* Main Content */}
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+        <nav className="print:hidden flex gap-1 rounded-xl p-1 bg-gray-200 dark:bg-gray-800 w-fit mx-auto mb-7" aria-label="Analysis mode">
+          {[false, true].map(video => {
+            const Icon = video ? Video : Mic;
+            return <button key={String(video)} aria-pressed={video === videoMode} disabled={recording || loading}
+              className="rounded-lg flex items-center justify-center px-3 sm:px-5 py-2.5 text-xs sm:text-sm font-medium gap-2 text-gray-600 dark:text-gray-300 aria-pressed:bg-white aria-pressed:shadow-sm aria-pressed:text-teal-800 dark:aria-pressed:bg-gray-700 dark:aria-pressed:text-teal-200"
+              onClick={() => setVideoMode(video)}><Icon size={16}/>{video ? "Video / JAM Analysis" : "Audio Analysis"}</button>
+          })}
+        </nav>
+        {videoMode ? <JamStudio/> : <>
         {/* Info Alert */}
         <Card className="mb-6 border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-900/20">
           <CardHeader className="pb-3">
@@ -235,7 +260,7 @@ function App() {
                   <span>Processing audio...</span>
                   <span>Please wait</span>
                 </div>
-                <Progress value={66} className="h-2" />
+
               </div>
             )}
 
@@ -426,10 +451,11 @@ function App() {
             </div>
           </div>
         )}
+        </>}
       </main>
 
       {/* Footer */}
-      <footer className="mt-12 border-t border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm">
+      <footer className="print:hidden mt-12 border-t border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4">
           <p className="text-center text-xs text-gray-600 dark:text-gray-400">
             © 2025 TEAM-5 Speech Analysis • Powered by Multi-Agent AI & RAG

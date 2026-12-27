@@ -1,4 +1,18 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@theme {
+  --color-primary-600: #0f766e;
+  --color-primary-700: #115e59;
+}
+button:not(:disabled) { cursor: pointer; }
+@media print {
+  @page { margin: 12mm; }
+  body, main, main * { background: white !important; color: black !important; box-shadow: none !important; }
+  main { padding: 0 !important; }
+  h2, h3 { break-after: avoid; }
+  .report-block, .recharts-responsive-container, li { break-inside: avoid; }
+  .report-events { max-height: none !important; overflow: visible !important; }
+}
 
 @layer base {
   body {

@@ -11,16 +11,20 @@ from typing import Dict, Any
 from validators.file_validator import validate_audio_file
 from record_audio import record_audio
 from link import run_pipeline
+from video_analysis.pipeline import router, VideoLimit
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
-    title="Speech Personality Analysis API",
-    description="AI-powered speech analysis with personality insights",
+    title="Vocal Persona",
+    description="Speech analysis and multimodal JAM coaching",
     version="1.0.0"
 )
+
+app.include_router(router)
+app.add_middleware(VideoLimit)
 
 # Configure CORS.
 # Example: ALLOWED_ORIGINS="https://yourdomain.com,https://app.yourdomain.com"
@@ -87,19 +91,19 @@ async def analyze_audio(file: UploadFile = File(...)) -> Dict[str, Any]:
     try:
         # Record/save the audio file - returns (wav_path, webm_path)
         audio_path, webm_path = await run_in_threadpool(record_audio, file)
-        logger.info(f"Processing audio file: {file.filename}")
+        logger.info("Processing audio upload")
 
         # Run the analysis pipeline with the WAV path
         result = await run_in_threadpool(run_pipeline, audio_path)
 
-        logger.info(f"Analysis completed successfully for: {file.filename}")
+        logger.info("Audio analysis completed")
         return result
 
     except HTTPException:
         # Re-raise HTTP exceptions (from validation)
         raise
     except Exception as e:
-        logger.exception(f"Error processing audio file {file.filename}: {e}")
+        logger.error("Audio processing failed (%s)", type(e).__name__)
         raise HTTPException(
             status_code=500,
             detail="Internal server error processing audio file"
