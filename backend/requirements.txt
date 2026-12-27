@@ -1,13 +1,13 @@
 # ===============================
 # Core ML / Audio
 # ===============================
-torch>=2.0.0
-torchaudio>=2.0.0
+torch==2.8.0
+torchaudio==2.8.0
 
 # ===============================
 # Speech-to-Text
 # ===============================
-faster-whisper>=1.0.0
+faster-whisper==1.2.1
 python-multipart>=0.0.5
 
 # ===============================
@@ -22,13 +22,19 @@ sounddevice>=0.4.6
 # Note: numpy is required by librosa, torch, and other packages
 # Explicitly listed to ensure compatible version
 # ===============================
-numpy>=1.23.0
+numpy==1.26.4
+mediapipe==0.10.32
+opencv-contrib-python==4.11.0.86
+protobuf>=5.29,<7
+httpx>=0.27,<1
+pytest>=8,<10
 
 # ===============================
 # Speech Features
 # ===============================
 opensmile
-pyannote.audio
+pyarrow==19.0.1
+# No diarization here. Faster-Whisper ships the Silero VAD model.
 
 # ===============================
 # LLM + Agent Framework
@@ -50,7 +56,7 @@ langchain-classic>=1.0.0
 # ===============================
 # API Framework
 # ===============================
-fastapi>=0.95.0
+fastapi>=0.115,<1
 uvicorn>=0.22.0
 
 # ===============================
@@ -70,7 +76,8 @@ chromadb>=0.4.0
 
 # Input/Output Validation
 # System works without it but with reduced safety checks
-guardrails-ai>=0.5.0
+guardrails-ai==0.7.1
+--prefer-binary
 ruff>=0.1.0
 
 # ===============================

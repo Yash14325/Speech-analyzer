@@ -142,6 +142,18 @@ KNOWLEDGE_DOCUMENTS = [
 ]
 
 
+KNOWLEDGE_DOCUMENTS.extend([
+    {"id": "jam_structure", "category": "jam", "content":
+     "JAM time management and structure. Try ten seconds to state one point, forty for a reason and a concrete example, then ten to close. Scale the plan to the time limit."},
+    {"id": "jam_voice", "category": "jam", "content":
+     "Public speaking and vocal modulation. Mark a key word in each thought, stress it gently and pause between ideas. Replace habitual fillers with a short breath."},
+    {"id": "jam_camera", "category": "jam", "content":
+     "Camera presentation and body movement. Place the lens near eye level and light the face from the front. Allow comfortable movement and use gestures only when they help explain the idea."},
+    {"id": "jam_clarity", "category": "jam", "content":
+     "Presentation skills and clarity. Use short sentences, concrete nouns and a transition into the example. Return to the opening idea in the last line."},
+])
+
+
 class KnowledgeBase:
     """Manages the knowledge documents for RAG retrieval"""
     

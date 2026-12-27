@@ -11,40 +11,18 @@ from llm1.llm_config import (
 from llm1.nvidia_llm import NvidiaChatLLM
 
 
-class _ReportStubLLM:
-    """Fallback report generator used when Ollama is unavailable."""
-
+class _UnavailableReport:
     def invoke(self, prompt: str) -> str:
-        return """
-**Communication Overview**
-- Your speech was processed successfully, and the system generated a local fallback report.
-- The analysis covered communication quality, vocal confidence, and personality signals.
-
-**Confidence & Emotional Tone**
-- Maintain a steady speaking pace and use intentional pauses to sound composed.
-- Keep your volume consistent so key points land with more authority.
-
-**Personality Insights**
-- Your speaking style suggests a professional, structured communication approach.
-- Use a short opening, two or three supporting points, and a clear close.
-
-**Key Strengths**
-- Clear end-to-end speech analysis flow.
-- Practical feedback generated from the available transcript and acoustic signals.
-
-**Improvement Recommendations**
-- Start Ollama and pull the configured model for live AI-generated reports.
-- Recommended command: `ollama pull llama3:8b`
-""".strip()
+        return "Language model report unavailable. Review the transcript and measured speech metrics."
 
 
 class _SafeLLM:
-    """Invoke NVIDIA first, falling back to Ollama and then the report stub."""
+    """Invoke NVIDIA first, falling back to Ollama and then the report availability notice."""
 
     def __init__(self, primary_llm=None, ollama_llm=None):
         self._primary_llm = primary_llm
         self._ollama_llm = ollama_llm
-        self._fallback = _ReportStubLLM()
+        self._fallback = _UnavailableReport()
 
     def invoke(self, prompt: str) -> str:
         if self._primary_llm is not None:
@@ -52,7 +30,7 @@ class _SafeLLM:
                 response = self._primary_llm.invoke(prompt)
                 return getattr(response, "content", response)
             except Exception as e:
-                print(f"NVIDIA report request failed ({e}), falling back to Ollama")
+                print(f"NVIDIA report request failed ({type(e).__name__}), falling back to Ollama")
                 self._primary_llm = None
 
         if self._ollama_llm is not None:
@@ -60,7 +38,7 @@ class _SafeLLM:
                 response = self._ollama_llm.invoke(prompt)
                 return getattr(response, "content", response)
             except Exception as e:
-                print(f"Ollama report request failed ({e}), using stub LLM")
+                print(f"Ollama report unavailable ({type(e).__name__})")
                 self._ollama_llm = None
 
         return self._fallback.invoke(prompt)
@@ -69,7 +47,7 @@ class _SafeLLM:
 def get_llm():
     """
     Returns an NVIDIA-backed LLM with Ollama fallback.
-    Falls back to stub if both providers are unavailable.
+    Falls back to availability notice if both providers are unavailable.
     """
     primary_llm = None
     if NVIDIA_API_KEY:
@@ -88,6 +66,7 @@ def get_llm():
                 base_url=OLLAMA_BASE_URL,
                 temperature=TEMPERATURE,
                 num_predict=MAX_TOKENS,
+                client_kwargs={"timeout": 60, "trust_env": False},
             )
         except (ImportError, ModuleNotFoundError):
             from langchain_community.llms import Ollama
@@ -105,8 +84,7 @@ def get_llm():
         print(f"Ollama integration not available: {e}")
         if primary_llm is not None:
             return _SafeLLM(primary_llm=primary_llm)
-        print("Using stub LLM for testing...")
-        return _ReportStubLLM()
+        return _UnavailableReport()
     except Exception as e:
         print(f"Exception initializing Ollama LLM: {e}")
         raise

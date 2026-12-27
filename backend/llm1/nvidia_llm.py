@@ -24,8 +24,8 @@ class NvidiaChatLLM:
         self.json_mode = json_mode
         self.url = f"{NVIDIA_API_BASE.rstrip('/')}/chat/completions"
 
-    def invoke(self, prompt: str) -> str:
-        system_prompt = (
+    def invoke(self, prompt: str, *, system_prompt: str = "", max_tokens: int = MAX_TOKENS) -> str:
+        system_prompt = system_prompt or (
             "You are a precise API response generator. Return only valid JSON."
             if self.json_mode
             else "You are a helpful communication coach. Return polished, actionable feedback."
@@ -37,7 +37,7 @@ class NvidiaChatLLM:
                 {"role": "user", "content": prompt},
             ],
             "temperature": TEMPERATURE,
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": max_tokens,
             "stream": False,
         }
         data = json.dumps(payload).encode("utf-8")
@@ -56,8 +56,7 @@ class NvidiaChatLLM:
             with urllib.request.urlopen(request, timeout=NVIDIA_TIMEOUT) as response:
                 body = response.read().decode("utf-8")
         except urllib.error.HTTPError as e:
-            error_body = e.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"NVIDIA API error {e.code}: {error_body}") from e
+            raise RuntimeError(f"NVIDIA API error {e.code}") from e
 
         parsed = json.loads(body)
         return parsed["choices"][0]["message"]["content"]

@@ -1,53 +1,35 @@
+import math
+from functools import lru_cache
+
 import librosa
-import opensmile
-import torch
-
-# ---------------------------
-# LOAD MODELS ONCE
-# ---------------------------
-
-# openSMILE feature extractor (standardized acoustic features)
-smile = opensmile.Smile(
-    feature_set=opensmile.FeatureSet.eGeMAPSv02,
-    feature_level=opensmile.FeatureLevel.Functionals,
-)
-
-# ---------------------------
-# Silero VAD (Offline, Stable)
-# ---------------------------
-vad_model, vad_utils = torch.hub.load(
-    repo_or_dir="snakers4/silero-vad",
-    model="silero_vad",
-    trust_repo=True
-)
-
-(
-    get_speech_timestamps,
-    save_audio,
-    read_audio,
-    VADIterator,
-    collect_chunks
-) = vad_utils
+from faster_whisper.vad import get_speech_timestamps
 
 
-def compute_pause_ratio(audio_path, sampling_rate=16000):
-    """
-    Computes pause ratio using Silero VAD
-    pause_ratio = non-speech duration / total duration
-    """
-    wav = read_audio(audio_path, sampling_rate=sampling_rate)
+@lru_cache(maxsize=1)
+def acoustic_extractor():
+    import opensmile
 
-    speech_timestamps = get_speech_timestamps(
-        wav, vad_model, sampling_rate=sampling_rate
+    return opensmile.Smile(
+        feature_set=opensmile.FeatureSet.eGeMAPSv02, feature_level=opensmile.FeatureLevel.Functionals
     )
 
-    if not speech_timestamps:
-        return 1.0, 0.0  # all pause
 
-    speech_time = sum(
-        (seg["end"] - seg["start"]) / sampling_rate
-        for seg in speech_timestamps
+def speech_intervals(samples, sampling_rate=16000):
+    """Shared offline Silero VAD shipped with Faster-Whisper."""
+    return get_speech_timestamps(
+        samples,
+        sampling_rate=sampling_rate,
+        min_speech_duration_ms=250,
+        min_silence_duration_ms=300,
+        speech_pad_ms=30,
     )
+
+
+def compute_pause_ratio(audio_path, sampling_rate=16000, samples=None):
+    wav = samples if samples is not None else librosa.load(audio_path, sr=sampling_rate)[0]
+    speech_timestamps = speech_intervals(wav, sampling_rate)
+
+    speech_time = sum((seg["end"] - seg["start"]) / sampling_rate for seg in speech_timestamps)
 
     total_duration = len(wav) / sampling_rate
     pause_time = max(total_duration - speech_time, 0)
@@ -67,50 +49,35 @@ def analyze_speech(audio_file, word_segments):
     # -----------------------
     # Speech Rate (WPM)
     # -----------------------
-    total_words = len(word_segments)
+    total_words = len(word_segments) if isinstance(word_segments, list) else word_segments
     wpm = round((total_words / duration_sec) * 60, 2) if duration_sec > 0 else 0
 
     # -----------------------
     # Pause Analysis (Silero VAD)
     # -----------------------
-    pause_ratio, total_pause_time = compute_pause_ratio(audio_file)
+    pause_ratio, total_pause_time = compute_pause_ratio(audio_file, samples=y)
 
     # -----------------------
     # Acoustic Features (openSMILE)
     # -----------------------
-    features = smile.process_file(audio_file)
+    features = acoustic_extractor().process_file(audio_file)
 
     def get_feature(df, name_candidates, default=0.0):
         for name in name_candidates:
             if name in df.columns:
-                return float(df[name].iloc[0])
+                value = float(df[name].iloc[0])
+                return value if math.isfinite(value) else default
         return default
 
-    loudness = get_feature(
-        features,
-        ["loudness_sma3_amean", "loudness_sma3_mean"]
-    )
+    loudness = get_feature(features, ["loudness_sma3_amean", "loudness_sma3_mean"])
 
-    pitch_mean = get_feature(
-        features,
-        ["F0semitoneFrom27.5Hz_sma3nz_amean"]
-    )
+    pitch_mean = get_feature(features, ["F0semitoneFrom27.5Hz_sma3nz_amean"])
 
-    pitch_variance = get_feature(
-        features,
-        ["F0semitoneFrom27.5Hz_sma3nz_stddevNorm"]
-    )
+    pitch_variance = get_feature(features, ["F0semitoneFrom27.5Hz_sma3nz_stddevNorm"])
 
-    jitter = get_feature(
-        features,
-        ["jitterLocal_sma3nz_amean"]
-    )
+    jitter = get_feature(features, ["jitterLocal_sma3nz_amean"])
 
-    shimmer = get_feature(
-        features,
-        ["shimmerLocaldB_sma3nz_amean"]
-    )
-
+    shimmer = get_feature(features, ["shimmerLocaldB_sma3nz_amean"])
 
     # -----------------------
     # Energy Level Mapping
@@ -127,17 +94,14 @@ def analyze_speech(audio_file, word_segments):
     # -----------------------
     # Confidence Score
     # -----------------------
-    confidence_score = round(
-        (min(wpm, 160) / 160) * 40 +
-        (loudness * 40) +
-        ((1 - pause_ratio) * 20),
-        2
-    )
+    confidence_score = round((min(wpm, 160) / 160) * 40 + (loudness * 40) + ((1 - pause_ratio) * 20), 2)
 
     label = (
-        "High Confidence" if confidence_score >= 75 else
-        "Moderate Confidence" if confidence_score >= 50 else
-        "Low Confidence"
+        "High Confidence"
+        if confidence_score >= 75
+        else "Moderate Confidence"
+        if confidence_score >= 50
+        else "Low Confidence"
     )
 
     # -----------------------
@@ -154,7 +118,7 @@ def analyze_speech(audio_file, word_segments):
         "Shimmer (dB)": round(shimmer, 4),
         "Speech Duration (sec)": round(duration_sec, 2),
         "Total Pause Time (sec)": total_pause_time,
-        "Total Words": total_words
+        "Total Words": total_words,
     }
 
     return results, confidence_score, label, wpm, total_pause_time

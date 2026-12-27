@@ -34,6 +34,9 @@ logger = logging.getLogger(__name__)
 
 # Try to import guardrails
 try:
+    from llm1.llm_config import LOCAL_ONLY
+    if LOCAL_ONLY:
+        raise ImportError("Remote validators disabled in local-only mode")
     from guardrails import Guard
     from guardrails.hub import (
         ToxicLanguage,
@@ -46,8 +49,7 @@ try:
     logger.info("✅ GuardrailsAI loaded successfully")
 except ImportError as e:
     GUARDRAILS_AVAILABLE = False
-    logger.warning(f"⚠️ GuardrailsAI not available: {e}")
-    logger.warning("Install with: pip install guardrails-ai && guardrails configure")
+    logger.info("Optional Guardrails validators disabled (%s)", type(e).__name__)
 
 
 class GuardrailsWrapper:

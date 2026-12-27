@@ -117,7 +117,7 @@ async def validate_audio_file(file: UploadFile) -> None:
     # Decode URL-encoded characters and check for path traversal
     decoded_filename = unquote(file.filename)
     if ".." in decoded_filename or "/" in decoded_filename or "\\" in decoded_filename:
-        logger.warning(f"Potential path traversal attempt: {file.filename}")
+        logger.warning("Rejected unsafe upload filename")
         raise HTTPException(
             status_code=400,
             detail="Invalid filename - path traversal detected"
@@ -145,13 +145,13 @@ async def validate_audio_file(file: UploadFile) -> None:
             )
         
         if file_size > MAX_FILE_SIZE_BYTES:
-            logger.warning(f"File too large: {file.filename} ({file_size} bytes)")
+            logger.warning("Audio exceeds size limit (%d bytes)", file_size)
             raise HTTPException(
                 status_code=413,
                 detail=f"File too large. Maximum size: {MAX_FILE_SIZE_MB}MB"
             )
         
-        logger.info(f"File validation passed: {file.filename} ({file_size} bytes)")
+        logger.info("Audio validation passed (%d bytes)", file_size)
         
     except HTTPException:
         # Re-raise HTTPExceptions

@@ -5,6 +5,7 @@ ChromaDB uses its own built-in embeddings for fast local retrieval.
 """
 
 from typing import Dict, List, Optional
+from threading import Lock
 
 try:
     import chromadb
@@ -222,11 +223,13 @@ class RAGRetriever:
 
 
 _retriever_instance = None
+_initialization_lock = Lock()
 
 
 def get_retriever() -> RAGRetriever:
     """Get or create the RAG retriever instance."""
     global _retriever_instance
-    if _retriever_instance is None:
-        _retriever_instance = RAGRetriever()
+    with _initialization_lock:
+        if _retriever_instance is None:
+            _retriever_instance = RAGRetriever()
     return _retriever_instance

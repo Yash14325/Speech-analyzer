@@ -5,19 +5,6 @@ and returns a combined analysis dictionary.
 """
 
 import json
-from agents.communication_agent import communication_agent
-from agents.confidence_agent import confidence_agent
-from agents.personality_agent import personality_agent
-
-# Import evaluation module
-try:
-    from evals import evaluate_agent, is_eval_available, refine_with_evaluations
-    EVALS_AVAILABLE = True
-except ImportError:
-    EVALS_AVAILABLE = False
-    def evaluate_agent(*args, **kwargs): return None
-    def is_eval_available(): return False
-    def refine_with_evaluations(*args, **kwargs): return {}
 
 
 def run_agents(state, run_evals: bool = False, refine_outputs: bool = False):
@@ -34,6 +21,20 @@ def run_agents(state, run_evals: bool = False, refine_outputs: bool = False):
               If run_evals=True, also includes `_evaluations` key.
               If refine_outputs=True, also includes `_refinement_details` key.
     """
+    if state.get("session_type") == "jam":
+        from agents.jam import coach
+        return coach(state)
+
+    from agents.communication_agent import communication_agent
+    from agents.confidence_agent import confidence_agent
+    from agents.personality_agent import personality_agent
+    EVALS_AVAILABLE = False
+    if run_evals or refine_outputs:
+        try:
+            from evals import evaluate_agent, refine_with_evaluations
+            EVALS_AVAILABLE = True
+        except ImportError:
+            pass
     try:
         evaluations = {} if run_evals and EVALS_AVAILABLE else None
         

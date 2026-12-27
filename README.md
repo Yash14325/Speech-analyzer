@@ -1,612 +1,139 @@
-# 🎙️ Speech Analysis Pipeline
+# Vocal Persona
 
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.95+-green.svg)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-19.2+-61DAFB.svg)](https://reactjs.org/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+Practice a Just a Minute (JAM) speech with a webcam or upload an existing recording. Compare the time you spoke with the time you recorded, inspect moments in the video, and practice a revision. Audio Analysis keeps the original speech metrics, agents and report. Video / JAM Analysis uses observable delivery and language evidence. Its scores are practice heuristics, with no validated relationship to ability or personality.
 
-An advanced AI-powered speech analysis system that provides real-time personality insights and communication feedback using NVIDIA NIM as the primary LLM, Ollama as a local fallback, RAG, and multi-agent AI architecture.
+## Architecture
 
-## 📋 Table of Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Architecture](#architecture)
-- [System Requirements](#system-requirements)
-- [Quick Start](#quick-start)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [API Documentation](#api-documentation)
-- [Configuration](#configuration)
-- [Development](#development)
-- [Testing & Evaluation](#testing--evaluation)
-- [Troubleshooting](#troubleshooting)
-- [Contributing](#contributing)
-- [License](#license)
-
-## 🌟 Overview
-
-Vocal Persona is a comprehensive speech analysis pipeline that combines state-of-the-art speech processing, natural language understanding, and multi-agent AI systems to provide detailed personality insights and communication analysis. The system uses NVIDIA NIM for hosted LLM inference, falls back to local Ollama when needed, and uses Retrieval-Augmented Generation (RAG) to deliver personalized, actionable feedback.
-
-### Key Capabilities
-
-- **Real-time Speech Analysis**: Process audio through advanced speech-to-text and acoustic feature extraction
-- **Multi-Agent AI System**: Specialized agents for communication, confidence, and personality analysis
-- **RAG-Enhanced Reports**: Knowledge-augmented insights using vector database retrieval
-- **Quality Assurance**: Built-in evaluation framework using LangChain evaluators
-- **Full-Stack Solution**: FastAPI backend + React frontend for seamless user experience
-
-## ✨ Features
-
-### Backend Features
-- 🎤 **Audio Recording & Processing**: Multi-format audio support with noise reduction
-- 📝 **Speech-to-Text**: High-accuracy transcription using Faster-Whisper
-- 📊 **Acoustic Analysis**: Comprehensive feature extraction (pitch, energy, pauses, speech rate)
-- 🧠 **Multi-Agent AI**: Specialized agents for different analysis aspects
-- 🔍 **RAG System**: ChromaDB-powered knowledge retrieval
-- 🛡️ **Guardrails AI**: Input/output validation and safety checks
-- 📈 **Evaluation Framework**: Quality assessment using LangChain evaluators
-- 🚀 **REST API**: FastAPI-powered endpoints for frontend integration
-
-### Frontend Features
-- ⚡ **React + TypeScript**: Modern, type-safe UI development
-- 🎨 **Responsive Design**: Works on desktop and mobile devices
-- 📤 **File Upload**: Support for various audio formats
-- 📊 **Results Visualization**: Interactive display of analysis results
-- ⏱️ **Real-time Feedback**: Instant processing status updates
-
-## 🏗️ Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                         Frontend                             │
-│                    (React + TypeScript)                      │
-│                 Vite Dev Server / Build                      │
-└────────────────────────┬────────────────────────────────────┘
-                         │ HTTP/REST API
-                         │
-┌────────────────────────▼────────────────────────────────────┐
-│                      Backend API                             │
-│                     (FastAPI + Uvicorn)                      │
-├──────────────────────────────────────────────────────────────┤
-│                    Speech Processing Pipeline                │
-│  ┌──────────┐  ┌───────────┐  ┌──────────┐  ┌────────────┐ │
-│  │  Audio   │→ │  Speech   │→ │  Feature │→ │   Multi-   │ │
-│  │ Recording│  │  to Text  │  │Extraction│  │Agent System│ │
-│  └──────────┘  └───────────┘  └──────────┘  └─────┬──────┘ │
-│                                                      │        │
-│  ┌──────────────────────────────────────────────────▼──────┐ │
-│  │            RAG System (ChromaDB + Ollama)              │ │
-│  │  - Communication Knowledge    - Confidence Psychology  │ │
-│  │  - Personality Traits         - Improvement Tips       │ │
-│  └────────────────────────────────────────────────────────┘ │
-│                                                               │
-│  ┌────────────────────────────────────────────────────────┐ │
-│  │           Evaluation & Guardrails                      │ │
-│  │  - LangChain Evaluators  - Input/Output Validation    │ │
-│  └────────────────────────────────────────────────────────┘ │
-└───────────────────────────────────────────────────────────────┘
-                         │
-                         ▼
-                  ┌──────────────┐
-                  │    Ollama    │
-                  │ Local LLM    │
-                  │ (llama3:8b)  │
-                  └──────────────┘
+```text
+React 19 + TypeScript + Tailwind + Recharts
+  |-- audio recorder -> POST /analyze -> record_audio -> link.run_pipeline
+  |                       |-- shared Faster-Whisper + Silero, openSMILE
+  |                       '-- agent.run_agents -> communication, confidence, personality -> RAG report
+  '-- local preview or MediaRecorder -> POST /analyze-video -> worker thread
+                          |-- temporary request directory -> FFprobe -> FFmpeg
+                          |   |-- mono WAV -> Silero, Whisper once, Librosa
+                          |   '-- timestamped RGB samples -> OpenCV + MediaPipe Tasks VIDEO
+                          |-- delete files -> agent.run_agents (JAM)
+                          |   |-- visual and body summaries -> content evaluation
+                          |   |   '-- ChromaDB / keyword retrieval -> NIM -> Ollama -> rules
+                          |   '-- JAM evaluation -> weighted rubric + evidence
+                          '-- validated JSON -> charts, transcript, seekable events, print and JSON
 ```
 
-### Component Breakdown
+The backend entry point is `backend/api.py` (`api:app`). The new modules are in `backend/video_analysis` and `backend/agents/jam.py`. Video does not call the legacy personality agents. The audio schema package moved from `types` to `analysis_types` to prevent shadowing Python's standard library. Optional legacy Guardrails and LangChain evaluation hooks remain available.
 
-1. **Speech Processing**: Audio recording, preprocessing, and transcription
-2. **Feature Extraction**: Acoustic analysis (openSMILE, PyAnnote)
-3. **Multi-Agent System**: 
-   - Communication Agent: Analyzes clarity, fluency, structure
-   - Confidence Agent: Evaluates vocal confidence and emotional tone
-   - Personality Agent: Maps communication patterns to personality traits
-4. **RAG System**: Retrieves relevant expert knowledge for enhanced insights
-5. **Report Generation**: LLM-powered personalized feedback reports
-6. **Evaluation Framework**: Quality assessment and validation
+### Implementation map
 
-## 💻 System Requirements
+| Change | Files |
+| --- | --- |
+| New media and reporting package | `backend/video_analysis/` contains `__init__.py`, `config.py`, `schemas.py`, `pipeline.py`, `media.py`, `audio.py`, `vision.py`, `visual_features.py`, `timeline.py`, `scoring.py` |
+| New coaching and setup code | `backend/agents/jam.py`, `backend/scripts/download_models.py` |
+| New tests | `backend/tests/test_video_api.py`, `test_measurements.py`, `test_local_coach.py` |
+| New frontend | `frontend/src/components/jam/JamStudio.tsx`, `Dashboard.tsx`, `types.ts` |
+| Updated API and audio path | In `backend/` see `api.py`, `agent.py`, `link.py`, `record_audio.py`, `speech_features.py`, `speech_to_text.py`, `validators/file_validator.py` |
+| Updated inference and retrieval | In `backend/` see `llm/local_llm.py`, `llm1/llm_config.py`, `llm1/local_llm.py`, `llm1/nvidia_llm.py`, `guardrails_config.py`, `rag/knowledge_base.py`, `rag/retriever.py`, `test_llm_step5.py` |
+| Updated app and configuration | `.gitignore`, `README.md`, `backend/.env.example`, `backend/requirements.txt`, and in `frontend/` see `index.html`, `package.json`, `package-lock.json`, `tsconfig.app.json`, `src/App.tsx`, `src/api/backend.ts`, `src/index.css` |
 
-### Minimum Requirements
-- **OS**: Linux, macOS, or Windows 10+
-- **Python**: 3.8 or higher
-- **RAM**: 8GB (16GB recommended)
-- **Storage**: ~5GB for models and dependencies
-- **Node.js**: 18.x or higher (for frontend)
-- **Microphone**: Required for audio recording
+## Windows setup
 
-### Recommended Requirements
-- **RAM**: 16GB or more
-- **GPU**: CUDA-compatible GPU (optional, for faster inference)
-- **Storage**: SSD with 10GB+ free space
+Use 64-bit Python 3.11 and Node 22.12 or newer on the 22.x line. Install the prerequisites you need from PowerShell, then reopen the terminal.
 
-## 🚀 Quick Start
-
-### Option 1: Full Stack Development
-
-```bash
-# Clone the repository
-git clone https://github.com/GSMPRANEETH/TEAM-5.git
-cd TEAM-5
-
-# Backend setup
-cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-
-# Configure NVIDIA NIM primary LLM
-# Create backend/.env from backend/.env.example and add your API key.
-# Default primary model: meta/llama-3.3-70b-instruct
-
-# Optional local fallback
-ollama pull llama3:8b
-
-# Start backend API
-uvicorn api:app --reload --port 8000
-
-# In a new terminal - Frontend setup
-cd ../frontend
-npm install
-npm run dev
+```powershell
+winget install --id Python.Python.3.11 -e
+winget install --id OpenJS.NodeJS.LTS -e
+winget install --id Gyan.FFmpeg -e
+ffmpeg -version
+ffprobe -version
+node --version
 ```
 
-### Option 2: Backend Only
+From the repository root, create a dedicated environment. Keep one OpenCV distribution (`opencv-contrib-python`). Torch and Torchaudio are matched at 2.8.0. The video path runs on CPU. PyArrow is constrained for NumPy 1.26 compatibility with openSMILE.
 
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python main.py  # Run standalone pipeline
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe backend\scripts\download_models.py
+if (!(Test-Path backend\.env)) { Copy-Item backend\.env.example backend\.env }
+Set-Location backend
+..\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
-## 📦 Installation
+In a second terminal from the repository root, run the frontend.
 
-### 1. Clone Repository
-
-```bash
-git clone https://github.com/GSMPRANEETH/TEAM-5.git
-cd TEAM-5
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev -- --host 127.0.0.1
 ```
 
-### 2. Backend Setup
+Open [the app](http://127.0.0.1:5173), [OpenAPI](http://127.0.0.1:8000/docs) or [the health check](http://127.0.0.1:8000/health). Use localhost or HTTPS for recording. Allow camera and microphone access, wait for the countdown, then stop manually or let the selected timer expire. Preview or retake before analysis. Select a timeline entry to seek. Use **Save PDF** and select the browser's PDF destination, or download the full JSON. Browser decoding varies, especially for AVI, MKV and HEVC. An H.264/AAC MP4 is a useful interchange format.
 
-#### Create Virtual Environment
+### Models and providers
 
-```bash
-cd backend
-python -m venv venv
+The setup script verifies SHA-256 and ZIP integrity, skips valid bundles and atomically installs the official float16 v1 [face](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker), [pose lite](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) and [hand](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) tasks in `backend/models/mediapipe`. It contacts Google model storage. Faster-Whisper downloads the English-capable multilingual `small` weights from Hugging Face on first speech use. Set `WHISPER_MODEL=base` to reduce CPU and memory use, or provide a local CTranslate2 model directory. Silero VAD is bundled. Chroma may download its embedding model. The existing retriever uses keyword matching if initialization fails. Allow time and disk space for dependencies and first use.
 
-# Activate virtual environment
-# Linux/macOS:
-source venv/bin/activate
-# Windows:
-venv\Scripts\activate
+Configure `backend/.env` locally and restart the backend after changes. Process variables take priority over backend and repository .env files. Never place credentials in Vite variables.
+
+* Set `NVIDIA_API_KEY` to enable the existing NVIDIA NIM primary model. The example leaves it blank. Check your endpoint's terms and quota before enabling it.
+* For the local fallback, install Ollama, run `ollama pull llama3:8b`, then `ollama serve` if the Windows application is not already running. The default is `http://localhost:11434`. No key is required for local inference.
+* Set `LOCAL_ONLY=true` to skip NVIDIA, disable legacy remote validators and LangChain tracing, and fix Ollama to loopback port 11434. Run both servers on the speaker's machine and use a local model. A remote backend necessarily receives recordings. Local-only concerns inference data and does not prevent initial package or model downloads.
+* The JAM path sends the transcript, topic, text guidance, timing, pace, clear filler count and brief visual/body summaries to the selected provider. Raw samples, frames and landmark coordinates stay in the backend. Audio mode may send transcript excerpts and legacy agent outputs. Review hosted-provider retention policies. The application does not archive submissions. Temporary uploads may use disk and an abrupt process termination can leave temporary data. Downloaded reports contain sensitive text.
+* With neither provider, measured metrics and rule-based coaching remain available. JAM uses one structured call, retries malformed content once per provider, and moves on immediately after transport errors. The default NIM and Ollama timeouts are 45 and 240 seconds. CPU inference can take several minutes. Review AI revisions for factual fidelity. JSON validation, quoted-source checks and filtering new numerical claims cannot guarantee factual accuracy or resistance to all prompt injection.
+
+## API
+
+```powershell
+curl.exe -F "file=@voice.wav" http://127.0.0.1:8000/analyze
+curl.exe -F "file=@practice.mp4" -F "topic=Why I read" -F "session_type=jam" -F "target_duration=60" http://127.0.0.1:8000/analyze-video -o report.json
+curl.exe http://127.0.0.1:8000/video-settings
 ```
 
-#### Install Dependencies
+`/analyze` returns transcript, speech_metrics, confidence_score, confidence_label, agent_results and final_report. Video requires only a multipart file. The optional topic is limited to 300 characters. Blank topics disable relevance assessment. Only `jam` sessions are supported. The target is an integer in seconds (1–3600, default 60). Actual media defaults to 5–300 seconds and 200 MiB. Accepted families are MP4/MOV, AVI and WebM/MKV. FFprobe checks streams regardless of filename. Common H.264, HEVC, VP8/9, MPEG-4, MJPEG and AV1 video are supported subject to the FFmpeg build. No audio returns a visual-only report.
 
-```bash
-pip install -r requirements.txt
+The response schema in [schemas.py](backend/video_analysis/schemas.py) is published in OpenAPI. It includes session fields, source media metadata, transcript, segments, word timestamps, audio/visual/posture/gesture metrics, optional content analysis, provider, category scores, weighted evidence, timeline, agent summaries, strengths, improvements, exercises, revised speech, warnings and processing time. All times are seconds from recording start. Timeline entries include start_time, end_time, category, observation, severity, evidence and suggestion. Null means insufficient evidence. Missing transcript or revision text is an empty string.
+
+Errors use FastAPI's `detail`. Expect 400 for empty files, 408 for timeout, 413 for size, 415 for unsupported video codec, 422 for invalid fields or media, 429 for a busy analyzer and 503 for missing media tools. The client waits with an indeterminate activity indicator. One concurrent video job per process is the default. Keep one Uvicorn process to share Whisper and avoid duplicating large models. The API is for local use. Add authentication, transport security, upload limits and process isolation before exposing it publicly.
+
+## Measurement and scoring
+
+All category scores are clamped to 0–100. The table order matches `JAM_WEIGHTS`, seven nonnegative integers summing to 100. Weights are configurable. See [scoring.py](backend/video_analysis/scoring.py) for the calculation.
+
+| Category | Weight | Calculation |
+| --- | ---: | --- |
+| Content | 25 | Mean of validated language model ratings for introduction, structure, coherence, avoidance of redundant ideas, examples, conclusion, completeness and, only when supplied, relevance. |
+| Fluency | 20 | 100 − 600 × (clear fillers + immediately repeated words) / word count. Contextual candidates are excluded. |
+| Vocal delivery | 15 | 80 − WPM distance outside 105–170 + 20 × min(1, max(pitch SD / 15 Hz, level SD / 4 dB)). |
+| Camera facing | 10 | Percent of usable samples with absolute yaw ≤22° and pitch ≤18°. Head direction is only an approximation. Eye contact is unknown. |
+| Body language | 10 | min(100, stable percentage + 10). Stability excludes sustained shoulder-center movement above 0.35 shoulder widths/s for at least 1s. Shoulder asymmetry and hand visibility do not affect scores. |
+| Clarity | 10 | Mean of sentence clarity, grammar and vocabulary ratings. Transcription errors can affect these ratings. |
+| Time management | 10 | 100 − 100 × max(0, absolute recording/target error fraction − 0.05) − 100 × max(0, 0.65 − speaking/recording fraction). |
+
+Model ratings range from 0 (absent or obstructive) to 100 (effective and complete). Models cannot assign measured scores or the total. Coverage is the sum of available base weights. Effective weight is 100 × base weight / coverage for available categories, zero otherwise. The total is the weighted sum divided by coverage, rounded to one decimal. It is withheld below 50% coverage, ten transcribed words or three seconds of detected speech. Content, clarity, vocal delivery and fluency require the latter two thresholds. Timing requires three seconds of speech. Vocal delivery also requires usable pitch and loudness measurements.
+
+### Evidence and limitations
+
+* FFmpeg extracts mono signed 16-bit PCM at 16 kHz. Silero uses 250 ms minimum speech, 300 ms separation and 30 ms padding. Silence means non-speech, including leading and trailing gaps. Counted pauses last at least 0.3s, long pauses at least 2s. WPM uses recording duration. Five-second windows use actual word starts, omitting rate for tails shorter than two seconds. Whisper can omit fillers or misrecognize repeated words. Clear hesitation sounds include um, uh and ah. Lexical candidates need separating punctuation or a following 350 ms gap. Untimed candidates cannot create events.
+* Voice level uses speech RMS in dBFS. Window energy includes silence. Level variation uses 20 ms steps. Pitch approximates the strongest spectral peak at 70–400 Hz in speech frames with RMS above 0.0001, requiring ten frames. Harmonics and noise can distort it. Samples at ≥99.9% of full scale count toward clipping, with a warning above 0.1%. No pronunciation score is inferred.
+* FFprobe checks dimensions (minimum 32 px, maximum edge 8192 px, ≤17 megapixels), right-angle rotations and rates up to 240 fps. FFmpeg applies rotation and samples by presentation time, including variable frame rates. Defaults are 4 samples/s and 640 px maximum output edge. The frame watchdog allows VIDEO_TIMEOUT plus clip duration. OpenCV processes one sample at a time. Fewer than 85% of expected samples disables visual scoring.
+* Left and right refer to the displayed image after optional unmirroring. Set VIDEO_MIRRORED=true only for already mirrored files. Positive yaw is right, positive pitch down. The facial transformation matrix rotates the canonical face normal. Exponential smoothing uses 55% new observations and resets across tracking gaps. Tracking rejects dark frames (mean gray below 40), cropped boundary landmarks within 1% of an edge and face widths below 36 px. Low light above 20% triggers a warning. No detection cannot establish absence. Out-of-frame seconds measure observed cropping only. Centering uses the central 40% width and 60% height. Rapid motion exceeds 80°/s. No identity or emotion analysis is performed.
+* Single-face orientation and shoulder tracking each need 50% usable coverage. Multiple faces disable individual visual scoring. Shoulders require visibility and presence ≥0.65, a 2% frame margin and width ≥12% of frame width. Lean is nose offset beyond 0.2 shoulder widths and may reflect head rotation. Stability needs at least one second of tracked speeds. Camera motion, physical differences and framing affect these estimates.
+* Hand movement needs two seconds of tracked speeds. Palm motion above 0.55 shoulder widths/s forms bouts lasting at least 0.5s, bridging gaps up to 0.3s. Three bouts starting within five seconds count as a repeated cluster. This proxy cannot recognize gesture meaning. Events include turns lasting 1.5s, long pauses, two clear fillers within five seconds, windows above 180 WPM and hand movement. Adjacent events of one type are merged.
+* All environment defaults are in [backend/.env.example](backend/.env.example). Lower VIDEO_SAMPLE_FPS to 3 on slower machines. Recording length, size, timeout, workers, sampling, resizing, visibility, head thresholds, smoothing and weights are configurable. Delete a damaged model and rerun the installer. Check `where.exe ffmpeg`, `where.exe ffprobe`, API health and CORS origins if uploads fail. For another backend URL set VITE_API_BASE_URL before starting Vite.
+
+## Tests
+
+Run from the repository root after installing dependencies and model bundles. The opt-in test uses an FFmpeg build with the flite filter and a cached Whisper model. Omit TEST_WHISPER to skip that test. Generated media tests run actual decoding and Tasks. Provider tests mock external calls and the speech integration test isolates coaching. Legacy evaluation and RAG scripts also run under pytest and may warn about returning booleans.
+
+```powershell
+Set-Location backend
+$env:LOCAL_ONLY = "true"
+$env:TEST_WHISPER = "1"
+# Optional live test using synthetic text with local llama3:8b
+# $env:TEST_OLLAMA = "1"
+..\.venv\Scripts\python.exe -m pip check
+..\.venv\Scripts\python.exe -m pytest
+Set-Location ..\frontend
+npm.cmd run build
+npm.cmd run lint
 ```
-
-### 3. Configure NVIDIA NIM Primary LLM
-
-Create `backend/.env` from `backend/.env.example` and add your NVIDIA API key:
-
-```env
-NVIDIA_API_KEY=nvapi-your-key-here
-NVIDIA_API_BASE=https://integrate.api.nvidia.com/v1
-NVIDIA_MODEL=meta/llama-3.3-70b-instruct
-NVIDIA_TIMEOUT=45
-```
-
-The backend uses NVIDIA first. If NVIDIA fails or the key is missing, it falls back to Ollama.
-
-### 4. Install Ollama (Optional Fallback LLM)
-
-Ollama provides local fallback LLM inference.
-
-**Linux/macOS:**
-```bash
-curl -fsSL https://ollama.ai/install.sh | sh
-```
-
-**Windows:**
-1. Download from [ollama.ai/download](https://ollama.ai/download)
-2. Run the installer
-3. Add Ollama to PATH:
-   - Open "Edit environment variables for your account"
-   - Add `C:\Users\%USERNAME%\AppData\Local\Programs\Ollama` to PATH
-   - Restart terminal
-
-**Verify Installation:**
-```bash
-ollama --version
-```
-
-#### Pull LLM Model
-
-```bash
-ollama pull llama3:8b
-```
-
-### 5. Frontend Setup (Optional)
-
-```bash
-cd ../frontend
-npm install
-```
-
-### 6. Configuration
-
-Use `backend/.env` for LLM settings and edit backend configuration files as needed:
-
-- `backend/.env` - NVIDIA and Ollama LLM settings
-- `backend/llm1/llm_config.py` - LLM environment defaults
-- `backend/rag/config.py` - RAG system configuration
-- `backend/evals/eval_config.py` - Evaluation criteria
-
-## 🎯 Usage
-
-### Running the Full Stack
-
-#### Start Backend API
-
-```bash
-cd backend
-source venv/bin/activate
-uvicorn api:app --reload --port 8000
-```
-
-API will be available at: `http://localhost:8000`
-API docs: `http://localhost:8000/docs`
-
-#### Start Frontend
-
-```bash
-cd frontend
-npm run dev
-```
-
-Frontend will be available at: `http://localhost:5173`
-
-### Running Backend Standalone
-
-```bash
-cd backend
-python main.py
-```
-
-This will:
-1. Record 45 seconds of audio
-2. Process and analyze speech
-3. Generate comprehensive report
-4. Display results in terminal
-
-### Using the API
-
-```python
-import requests
-
-# Upload audio file
-with open("audio.wav", "rb") as f:
-    response = requests.post(
-        "http://localhost:8000/analyze",
-        files={"file": f}
-    )
-
-result = response.json()
-print(result)
-```
-
-### Running Tests
-
-```bash
-cd backend
-
-# Test LLM connection
-python test_llm_step5.py
-
-# Test RAG system
-python test_rag.py
-
-# Run evaluations
-python -m evals.test_evals
-```
-
-## 📁 Project Structure
-
-```
-TEAM-5/
-├── backend/                      # Python backend
-│   ├── api.py                   # FastAPI application
-│   ├── main.py                  # Standalone pipeline
-│   ├── link.py                  # Pipeline orchestration
-│   ├── requirements.txt         # Python dependencies
-│   ├── README.md                # Backend documentation
-│   │
-│   ├── agents/                  # Multi-agent system
-│   │   ├── communication_agent.py
-│   │   ├── confidence_agent.py
-│   │   └── personality_agent.py
-│   │
-│   ├── llm/                     # LLM wrapper (agents)
-│   │   └── local_llm.py
-│   │
-│   ├── llm1/                    # LLM config & reporting
-│   │   ├── llm_config.py
-│   │   ├── local_llm.py
-│   │   ├── prompt_templates.py
-│   │   └── report_generator.py
-│   │
-│   ├── rag/                     # RAG system
-│   │   ├── config.py
-│   │   ├── retriever.py
-│   │   ├── knowledge_base.py
-│   │   ├── rag_pipeline.py
-│   │   └── documents/
-│   │
-│   ├── evals/                   # Evaluation framework
-│   │   ├── eval_config.py
-│   │   ├── eval_runner.py
-│   │   ├── eval_refinement.py
-│   │   └── test_evals.py
-│   │
-│   ├── utils/                   # Utilities
-│   │   ├── parser.py
-│   │   └── feature_scoring.py
-│   │
-│   ├── speech_to_text.py        # Whisper transcription
-│   ├── speech_features.py       # Acoustic analysis
-│   ├── record_audio.py          # Audio recording
-│   ├── preprocess_audio.py      # Audio preprocessing
-│   ├── guardrails_config.py     # Safety & validation
-│   └── agent.py                 # Agent orchestrator
-│
-├── frontend/                     # React frontend
-│   ├── src/                     # Source code
-│   │   ├── App.tsx
-│   │   └── components/
-│   ├── public/                  # Static assets
-│   ├── package.json
-│   ├── vite.config.ts
-│   └── README.md
-│
-└── README.md                     # This file
-```
-
-## 📚 API Documentation
-
-### Endpoints
-
-#### `POST /analyze`
-Analyze uploaded audio file.
-
-**Request:**
-```http
-POST /analyze HTTP/1.1
-Content-Type: multipart/form-data
-
-file: <audio_file>
-```
-
-**Response:**
-```json
-{
-  "transcript": "...",
-  "audio_features": { ... },
-  "communication_analysis": { ... },
-  "confidence_emotion_analysis": { ... },
-  "personality_analysis": { ... },
-  "final_report": "..."
-}
-```
-
-### Interactive API Docs
-
-When the backend is running, visit:
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
-
-## ⚙️ Configuration
-
-### LLM Configuration (`backend/.env`)
-
-```env
-NVIDIA_API_KEY=nvapi-your-key-here
-NVIDIA_API_BASE=https://integrate.api.nvidia.com/v1
-NVIDIA_MODEL=meta/llama-3.3-70b-instruct
-NVIDIA_TIMEOUT=45
-
-OLLAMA_MODEL=llama3:8b
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_TEMPERATURE=0.2
-OLLAMA_MAX_TOKENS=512
-```
-
-### RAG Configuration (`backend/rag/config.py`)
-
-```python
-CHROMA_PERSIST_DIR = "./chroma_db"  # Vector DB storage
-TOP_K_RESULTS = 3                    # Documents to retrieve
-```
-
-### Recording Configuration (`backend/main.py`)
-
-```python
-DURATION = 45        # Recording duration (seconds)
-SAMPLE_RATE = 16000  # Required for Whisper
-CHANNELS = 1         # Mono audio
-```
-
-## 🛠️ Development
-
-### Backend Development
-
-```bash
-cd backend
-source venv/bin/activate
-
-# Run with auto-reload
-uvicorn api:app --reload
-
-# Run tests
-python -m pytest
-
-# Format code
-black .
-flake8 .
-```
-
-### Frontend Development
-
-```bash
-cd frontend
-
-# Development server
-npm run dev
-
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-
-# Lint
-npm run lint
-```
-
-## 🧪 Testing & Evaluation
-
-### Built-in Evaluations
-
-The system includes a comprehensive evaluation framework:
-
-```bash
-cd backend
-python -m evals.test_evals
-```
-
-**Evaluation Criteria:**
-- Helpfulness, Relevance, Coherence
-- Actionability, Specificity, Accuracy
-- Completeness, Constructiveness
-
-### Manual Testing
-
-```bash
-# Test LLM connection
-python test_llm_step5.py
-
-# Test RAG retrieval
-python test_rag.py
-
-# Test full pipeline
-python main.py
-```
-
-## 🔧 Troubleshooting
-
-### Ollama Connection Issues
-
-**Error:** `Ollama not available`
-
-**Solution:**
-1. If NVIDIA is configured, this is only a fallback warning.
-2. Ensure Ollama is running: `ollama serve`
-3. Check model is pulled: `ollama list`
-4. Pull model if needed: `ollama pull llama3:8b`
-5. **Windows**: Verify Ollama is in PATH
-6. **Linux/macOS**: Check `which ollama`
-
-### Import Errors
-
-**Solution:**
-```bash
-# Ensure virtual environment is activated
-source venv/bin/activate  # or venv\Scripts\activate
-
-# Reinstall dependencies
-pip install -r requirements.txt
-```
-
-### Memory Issues
-
-**Solution:**
-- Use smaller LLM model
-- Reduce `MAX_TOKENS` in configuration
-- Close other applications
-- Upgrade to 16GB+ RAM
-
-### ChromaDB Issues
-
-**Solution:**
-```bash
-# Clear database
-rm -rf backend/chroma_db/
-
-# Restart backend
-```
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-### Development Guidelines
-
-- Follow PEP 8 for Python code
-- Use TypeScript for frontend code
-- Add tests for new features
-- Update documentation
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- **Faster-Whisper**: OpenAI Whisper implementation
-- **NVIDIA NIM**: Hosted primary LLM inference
-- **Ollama**: Local LLM runtime
-- **LangChain**: LLM application framework
-- **ChromaDB**: Vector database for AI
-- **FastAPI**: Modern Python web framework
-- **React**: UI library
-
-## 📞 Support
-
-For issues and questions:
-- Open an issue on [GitHub](https://github.com/GSMPRANEETH/TEAM-5/issues)
-- Contact: [Project Team]
-
-## 🌟 Fixes & Updates
-- Resolved issue where the front end report was not being generated correctly by ensuring backend mock LLM schema strictly follows the expected prompt schema output patterns.
-- Added safeguards in local_llm wrappers when Ollama is unavailable.
-- Added NVIDIA NIM primary LLM support with Ollama fallback.
-
-## 🗺️ Roadmap
-
-- [x] Support for NVIDIA NIM primary LLM provider
-- [ ] Multi-language support
-- [ ] Real-time streaming analysis
-- [ ] Advanced visualization dashboards
-- [ ] Mobile app
-- [ ] Docker containerization
-- [ ] Cloud deployment guide
-
----
-
-**Built with ❤️ by TEAM-5**
-(chatgpt)[https://chatgpt.com/g/g-p-693cf63b3d608191a200ca21f1c5f7e2-tts/project]
-(perplexity)[https://www.perplexity.ai/spaces/tts-1gnsM.HoSV.NHB6HbWS31g#0]

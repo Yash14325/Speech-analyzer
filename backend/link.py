@@ -3,16 +3,16 @@
 from speech_to_text import transcribe_audio
 from speech_features import analyze_speech
 from agent import run_agents
-from rag.rag_pipeline import rag_enhanced_report
 
 def run_pipeline(audio_file: str):
+    from rag.rag_pipeline import rag_enhanced_report
     # STEP 3: Speech-to-text
     data = transcribe_audio(audio_file)
 
     # STEP 4: Feature extraction
     results, score, label, wpm, avg_pause = analyze_speech(
         audio_file,
-        data["word_segments"]
+        data["word_segments"] or len(data["transcript"].split())
     )
 
     pipeline_state = {

@@ -1,4 +1,15 @@
 node_modules/
+.venv/
+*.log
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.task
+.ruff_cache/
+__pycache__/
+.pytest_cache/
 .env
 .env.*
 !.env.example
